@@ -15,9 +15,6 @@ def clamp(value):
 def score(parts, settings: Settings, *, coverage=1.0, note=None):
     logger.debug('Calculating advantage score with parts=%s coverage=%.2f', parts, coverage)
     parts = [p for p in parts if p[1] is not None and p[3] > 0]
-    for p in parts:
-        logger.debug('Valid part: name=%s difference=%.3f scale=%.3f weight=%.2f',
-                     p[0], p[1], p[2], p[3])
     total = sum(p[3] for p in parts)
     logger.debug('Total weight of valid parts: %.2f', total)
     if not total:
@@ -44,6 +41,7 @@ def calculate(snapshot: Snapshot, settings: Settings) -> Snapshot:
               (snapshot.game_time or 0) / 60 * settings.gold_scale_per_minute), settings.gold_weight),
              ('towers', difference(b.towers, r.towers), settings.tower_scale, settings.tower_weight)]
     parts += [(n, d, scale, settings.objective_weight / len(available)) for n, d, scale in available]
+    logger.debug('Parts for advantage calculation: %s', parts)
     total_weight = settings.gold_weight + settings.objective_weight + settings.tower_weight
     observed_weight = (settings.gold_weight if b.gold is not None and r.gold is not None else 0)
     observed_weight += settings.tower_weight if b.towers is not None and r.towers is not None else 0

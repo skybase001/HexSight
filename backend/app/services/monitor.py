@@ -85,7 +85,7 @@ class MonitorManager:
                     if not coverage_checked:
                         await self.client.coverage(status.match_id)
                         coverage_checked = True
-                    payload = await self.client.stats(game_id)
+                    payload = await self.client.details(game_id)
                     logger.debug(payload)
                     snapshot = normalize(payload, game_id, self.settings.stale_threshold_seconds,
                                          source='demo' if self.settings.demo_mode else 'cito')
