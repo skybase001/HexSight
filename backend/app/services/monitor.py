@@ -94,7 +94,7 @@ class MonitorManager:
                     status.consecutive_failures = 0
                     status.error_code, status.reason, status.next_retry_at = None, None, None
                     if snapshot is None:
-                        logger.debug('Snapshot skipped game_id=%s reason=empty_response', game_id)
+                        logger.debug('Snapshot skipped game_id=%s reason=snapshot is None', game_id)
                         status.empty_responses += 1
                         status.reason = '未返回数值数据，等待下一次采集'
                         if status.empty_responses >= self.settings.max_empty_responses:
