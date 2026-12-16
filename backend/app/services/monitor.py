@@ -107,7 +107,8 @@ class MonitorManager:
                                   else old_ts is None and digest != self.last_hash.get(game_id))
                         logger.debug('Snapshot decision game_id=%s accept=%s source_ts=%s previous_ts=%s quality=%s',
                                      game_id, accept, snapshot.source_ts, old_ts, snapshot.quality)
-                        if accept:
+                        if True:
+                        #if accept:
                             snapshot = calculate(snapshot, self.settings)
                             self.repo.save(snapshot)
                             self.last_hash[game_id] = digest
