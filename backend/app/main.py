@@ -14,6 +14,8 @@ from backend.app.api.routes import router
 from backend.app.services.schedule import ScheduleService
 from backend.app.services.winrate import WinrateService
 
+from asyncio.log import logger as asyncio_logger
+
 
 def create_app(settings: Settings | None = None, *, client=None, repository=None):
     settings = settings or Settings()
@@ -26,6 +28,15 @@ def create_app(settings: Settings | None = None, *, client=None, repository=None
         handler._hexsight = True
         handler.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(name)s: %(message)s'))
         app_logger.addHandler(handler)
+        
+    asyncio_logger.setLevel(settings.log_level)
+    asyncio_logger.propagate = False
+    if not asyncio_logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter(
+            '%(asctime)s %(levelname)s %(name)s: %(message)s'
+        ))
+        asyncio_logger.addHandler(handler)
 
     @asynccontextmanager
     async def lifespan(app):
