@@ -26,15 +26,15 @@ def create_app(settings: Settings | None = None, *, client=None, repository=None
     if not any(getattr(handler, '_hexsight', False) for handler in app_logger.handlers):
         handler = logging.StreamHandler()
         handler._hexsight = True
-        handler.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(name)s: %(message)s'))
+        handler.setFormatter(logging.Formatter('%(asctime)s [%(levelname)s] %(filename)s:%(lineno)d %(funcName)s() - %(message)s'))
         app_logger.addHandler(handler)
-        
+
     asyncio_logger.setLevel(settings.log_level)
     asyncio_logger.propagate = False
     if not asyncio_logger.handlers:
         handler = logging.StreamHandler()
         handler.setFormatter(logging.Formatter(
-            '%(asctime)s %(levelname)s %(name)s: %(message)s'
+            '%(asctime)s [%(levelname)s] %(filename)s:%(lineno)d %(funcName)s() - %(message)s'
         ))
         asyncio_logger.addHandler(handler)
 

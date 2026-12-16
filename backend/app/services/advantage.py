@@ -17,10 +17,12 @@ def score(parts, settings: Settings, *, coverage=1.0, note=None):
     parts = [p for p in parts if p[1] is not None and p[3] > 0]
     total = sum(p[3] for p in parts)
     if not total:
+        logger.debug('No valid parts to calculate advantage score, returning unknown advantage')
         return Advantage()
     factors = [Factor(name=name, difference=round(diff, 3), normalized=round(clamp(diff / scale), 6),
                       weight=weight / total) for name, diff, scale, weight in parts]
     value = round(sum(f.normalized * f.weight for f in factors) * 100, 1)
+    logger.debug('value after weighted sum: %.3f, coverage: %.2f', value, coverage)
     return Advantage(score=value, direction='even' if abs(value) < settings.even_threshold else 'blue' if value > 0 else 'red',
                      confidence='high' if coverage >= .9 else 'medium' if coverage >= .5 else 'low',
                      factors=factors, **({'note': note} if note else {}))
@@ -46,7 +48,7 @@ def calculate(snapshot: Snapshot, settings: Settings) -> Snapshot:
     if snapshot.game_time is None:
         coverage *= .7
     snapshot.advantage = score(parts, settings, coverage=coverage)
-    logger.debug('Calculated advantage game_id=%s score=%s direction=%s confidence=%s coverage=%.2f',
+    logger.debug('Snapshot advantage results game_id=%s score=%s direction=%s confidence=%s coverage=%.2f',
                  snapshot.game_id, snapshot.advantage.score, snapshot.advantage.direction,
                  snapshot.advantage.confidence, coverage)
     for role in ('TOP', 'JUNGLE', 'MID', 'BOT', 'SUPPORT'):
