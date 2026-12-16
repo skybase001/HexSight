@@ -1,3 +1,5 @@
+from asyncio.log import logger
+
 from backend.app.config import Settings
 from backend.app.models.domain import Advantage, Factor, Lane, Snapshot
 
@@ -42,6 +44,9 @@ def calculate(snapshot: Snapshot, settings: Settings) -> Snapshot:
     if snapshot.game_time is None:
         coverage *= .7
     snapshot.advantage = score(parts, settings, coverage=coverage)
+    logger.debug('Calculated advantage game_id=%s score=%s direction=%s confidence=%s coverage=%.2f',
+                 snapshot.game_id, snapshot.advantage.score, snapshot.advantage.direction,
+                 snapshot.advantage.confidence, coverage)
     for role in ('TOP', 'JUNGLE', 'MID', 'BOT', 'SUPPORT'):
         blue = [p for p in snapshot.players if p.side == 'blue' and p.role == role]
         red = [p for p in snapshot.players if p.side == 'red' and p.role == role]
