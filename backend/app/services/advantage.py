@@ -15,6 +15,9 @@ def clamp(value):
 def score(parts, settings: Settings, *, coverage=1.0, note=None):
     logger.debug('Calculating advantage score with parts=%s coverage=%.2f', parts, coverage)
     parts = [p for p in parts if p[1] is not None and p[3] > 0]
+    for p in parts:
+        logger.debug('Valid part: name=%s difference=%.3f scale=%.3f weight=%.2f',
+                     p[0], p[1], p[2], p[3])
     total = sum(p[3] for p in parts)
     logger.debug('Total weight of valid parts: %.2f', total)
     if not total:
