@@ -13,6 +13,7 @@ def clamp(value):
 
 
 def score(parts, settings: Settings, *, coverage=1.0, note=None):
+    logger.debug('Calculating advantage score with parts=%s coverage=%.2f', parts, coverage)
     parts = [p for p in parts if p[1] is not None and p[3] > 0]
     total = sum(p[3] for p in parts)
     if not total:
@@ -26,6 +27,7 @@ def score(parts, settings: Settings, *, coverage=1.0, note=None):
 
 
 def calculate(snapshot: Snapshot, settings: Settings) -> Snapshot:
+    logger.debug('Calculating advantage for game_id=%s', snapshot.game_id)
     b, r = snapshot.blue, snapshot.red
     objectives = [(name, difference(getattr(b, name), getattr(r, name)), scale)
                   for name, scale in [('dragons', settings.dragon_scale), ('barons', settings.baron_scale),
