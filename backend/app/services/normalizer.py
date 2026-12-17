@@ -107,6 +107,8 @@ def normalize(payload: dict, game_id: str, stale_threshold: float, *, now=None, 
         snapshot.quality.append('future_source_timestamp')
     return snapshot
 
+
+# 🚧 正在施工中，请勿使用
 def normalize_details(payload: dict, game_id: str, *, now=None, source='cito') -> Snapshot | None:
     if not isinstance(participants, list) or not participants:
         raise CitoError('schema', 'stats.participants 结构不符合官方 scoreboard 契约')
