@@ -1,3 +1,5 @@
+from asyncio.log import logger
+
 from backend.app.config import Settings
 from backend.app.models.domain import Advantage, Factor, Lane, Snapshot
 
@@ -11,19 +13,24 @@ def clamp(value):
 
 
 def score(parts, settings: Settings, *, coverage=1.0, note=None):
+    logger.debug('Calculating advantage score with parts=%s coverage=%.2f', parts, coverage)
     parts = [p for p in parts if p[1] is not None and p[3] > 0]
     total = sum(p[3] for p in parts)
+    logger.debug('Total weight of valid parts: %.2f', total)
     if not total:
+        logger.debug('No valid parts to calculate advantage score, returning unknown advantage')
         return Advantage()
     factors = [Factor(name=name, difference=round(diff, 3), normalized=round(clamp(diff / scale), 6),
                       weight=weight / total) for name, diff, scale, weight in parts]
     value = round(sum(f.normalized * f.weight for f in factors) * 100, 1)
+    logger.debug('value after weighted sum: %.3f, coverage: %.2f', value, coverage)
     return Advantage(score=value, direction='even' if abs(value) < settings.even_threshold else 'blue' if value > 0 else 'red',
                      confidence='high' if coverage >= .9 else 'medium' if coverage >= .5 else 'low',
                      factors=factors, **({'note': note} if note else {}))
 
 
 def calculate(snapshot: Snapshot, settings: Settings) -> Snapshot:
+    logger.debug('Calculating advantage for game_id=%s', snapshot.game_id)
     b, r = snapshot.blue, snapshot.red
     objectives = [(name, difference(getattr(b, name), getattr(r, name)), scale)
                   for name, scale in [('dragons', settings.dragon_scale), ('barons', settings.baron_scale),
@@ -34,6 +41,7 @@ def calculate(snapshot: Snapshot, settings: Settings) -> Snapshot:
               (snapshot.game_time or 0) / 60 * settings.gold_scale_per_minute), settings.gold_weight),
              ('towers', difference(b.towers, r.towers), settings.tower_scale, settings.tower_weight)]
     parts += [(n, d, scale, settings.objective_weight / len(available)) for n, d, scale in available]
+    logger.debug('Parts for advantage calculation: %s', parts)
     total_weight = settings.gold_weight + settings.objective_weight + settings.tower_weight
     observed_weight = (settings.gold_weight if b.gold is not None and r.gold is not None else 0)
     observed_weight += settings.tower_weight if b.towers is not None and r.towers is not None else 0
@@ -42,6 +50,9 @@ def calculate(snapshot: Snapshot, settings: Settings) -> Snapshot:
     if snapshot.game_time is None:
         coverage *= .7
     snapshot.advantage = score(parts, settings, coverage=coverage)
+    logger.debug('Snapshot advantage results game_id=%s score=%s direction=%s confidence=%s coverage=%.2f',
+                 snapshot.game_id, snapshot.advantage.score, snapshot.advantage.direction,
+                 snapshot.advantage.confidence, coverage)
     for role in ('TOP', 'JUNGLE', 'MID', 'BOT', 'SUPPORT'):
         blue = [p for p in snapshot.players if p.side == 'blue' and p.role == role]
         red = [p for p in snapshot.players if p.side == 'red' and p.role == role]

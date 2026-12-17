@@ -222,6 +222,36 @@ class CitoClient:
                      game_id, type(data).__name__, len(data) if isinstance(data, (dict, list)) else None,
                      bool(body.get('frameTimestamp')))
         return body
+    
+    async def details(self, game_id: str) -> dict:
+        logger.debug('Stats fetch started game_id=%s', game_id)
+        try:
+            body = await self.get(f'lol/live/{game_id}/details')
+        except CitoError as error:
+            logger.debug('Stats fetch failed game_id=%s code=%s retryable=%s',
+                         game_id, error.code, error.retryable)
+            raise
+        data = body.get('data')
+        players = data.get('players', []) if isinstance(data, dict) else data if isinstance(data, list) else []
+        players = [p for p in players if isinstance(p, dict)] if isinstance(players, list) else []
+        if any(isinstance(p.get('items'), list) and any(type(i) in (int, str) and str(i) not in ('0', '') for i in p['items']) for p in players):
+            catalog = await self.item_catalog()
+            for player in players:
+                if isinstance(player.get('items'), list):
+                    player['itemDetails'] = [catalog.get(str(i)) for i in player['items'] if type(i) in (int, str)]
+        if any(p.get('championId') or p.get('championName') for p in players):
+            champions = await self.champion_catalog()
+            for player in players:
+                identifiers = (player.get('championId'), player.get('championName'))
+                details = next((champions[str(i).strip().casefold()] for i in identifiers
+                                if i is not None and str(i).strip().casefold() in champions), None)
+                player['championDetails'] = details
+                if details and isinstance(details.get('imageUrl'), str) and details['imageUrl']:
+                    player['championIconUrl'] = details.get('imageUrl')
+        logger.debug('Stats fetched game_id=%s data_type=%s entries=%s has_frame_timestamp=%s',
+                     game_id, type(data).__name__, len(data) if isinstance(data, (dict, list)) else None,
+                     bool(body.get('frameTimestamp')))
+        return body
 
     async def upcoming(self):
         return await self.get('lol/schedule/upcoming')

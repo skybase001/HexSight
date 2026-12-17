@@ -85,7 +85,7 @@ class MonitorManager:
                     if not coverage_checked:
                         await self.client.coverage(status.match_id)
                         coverage_checked = True
-                    payload = await self.client.stats(game_id)
+                    payload = await self.client.details(game_id)
                     logger.debug(payload)
                     snapshot = normalize(payload, game_id, self.settings.stale_threshold_seconds,
                                          source='demo' if self.settings.demo_mode else 'cito')
@@ -94,7 +94,7 @@ class MonitorManager:
                     status.consecutive_failures = 0
                     status.error_code, status.reason, status.next_retry_at = None, None, None
                     if snapshot is None:
-                        logger.debug('Snapshot skipped game_id=%s reason=empty_response', game_id)
+                        logger.debug('Snapshot skipped game_id=%s reason=snapshot is None', game_id)
                         status.empty_responses += 1
                         status.reason = '未返回数值数据，等待下一次采集'
                         if status.empty_responses >= self.settings.max_empty_responses:
@@ -107,7 +107,8 @@ class MonitorManager:
                                   else old_ts is None and digest != self.last_hash.get(game_id))
                         logger.debug('Snapshot decision game_id=%s accept=%s source_ts=%s previous_ts=%s quality=%s',
                                      game_id, accept, snapshot.source_ts, old_ts, snapshot.quality)
-                        if accept:
+                        if True:
+                        #if accept:
                             snapshot = calculate(snapshot, self.settings)
                             self.repo.save(snapshot)
                             self.last_hash[game_id] = digest
