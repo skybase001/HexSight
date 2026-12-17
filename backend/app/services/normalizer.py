@@ -105,3 +105,47 @@ def normalize(payload: dict, game_id: str, stale_threshold: float, *, now=None, 
     if snapshot.freshness == 'unknown' and source_ts:
         snapshot.quality.append('future_source_timestamp')
     return snapshot
+
+def normalize_details(payload: dict, game_id: str, *, now=None, source='cito') -> Snapshot | None:
+    if not isinstance(participants, list) or not participants:
+        raise CitoError('schema', 'stats.participants 结构不符合官方 scoreboard 契约')
+
+    if payload.get('coverage', {}).get('numeric_live_state') is False:
+        postgame = True
+        data = {'gameId': payload.get('gameId'), 'state': 'finished',
+                'patchVersion': text(payload.get('patchVersion')), 'gameTime': number(payload.get('gameTime')),
+                **{side + 'Team': payload.get(side + 'Team') for side in ('blue', 'red')},
+        }
+
+    teams = []
+    for side in ('blue', 'red'):
+        raw = payload.get(side + 'Team')
+        raw = raw if isinstance(raw, dict) else {}
+        dragons = raw.get('dragons')
+        values = {k: number(raw.get(v)) for k, v in {
+            'gold': 'totalGold', 'kills': 'totalKills', 'towers': 'towers',
+            'barons': 'barons', 'inhibitors': 'inhibitors'}.items()}
+        values['dragons'] = len(dragons) if isinstance(dragons, list) else number(dragons)
+        teams.append(Team(name=side+"Team", **values))
+
+    players = []
+    for raw in data.get('players', []) if isinstance(data.get('players'), list) else []:
+        if not isinstance(raw, dict) or raw.get('side') not in ('blue', 'red'):
+            quality.append('player_side_unknown')
+            continue
+        role = ROLES.get(str(raw.get('role', '')).lower())
+        if role is None:
+            quality.append('player_role_unknown')
+        items = raw.get('items')
+        players.append(Player(side=raw['side'], role=role, name=text(raw.get('summonerName')),
+                              champion=text(str(raw['championId'])) if raw.get('championId') is not None else None, gold=number(raw.get('totalGold')),
+                              cs=number(raw.get('creepScore')), level=number(raw.get('level')),
+                              kills=number(raw.get('kills')), deaths=number(raw.get('deaths')),
+                              assists=number(raw.get('assists')),
+                              championDetails=raw.get('championDetails'),
+                              itemDetails=raw.get('itemDetails'),
+                              championIconUrl=raw.get('championIconUrl') if isinstance(raw.get('championIconUrl'), str) else None,
+                              championDamageShare=number(raw.get('championDamageShare')),
+                              currentHealth=number(raw.get('currentHealth')),
+                              maxHealth=number(raw.get('maxHealth')),
+                              items=[i for i in items if type(i) in (int, str)] if isinstance(items, list) else None))
