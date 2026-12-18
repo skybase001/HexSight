@@ -1,10 +1,25 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { SiteHeader } from '../components/SiteHeader'
 import { api } from '../api/client'
 import './tournaments.css'
 
 type Tournament = { tournamentId: string; name: string; slug: string; tier: string; league: { name: string; shortName: string; region: string; imageUrl: string | null }; startDate: string | null; endDate: string | null; prizePool: string | null; prizePoolUsd: number | null; isCompleted: boolean; isInternational: boolean }
 type Data = { tournaments: Tournament[]; meta: { total: number; limit: number; offset: number; hasMore: boolean }; demo_mode: boolean }
+type ResponseData = Omit<Data, 'tournaments'> & {
+  tournaments: (Omit<Tournament, 'tier'> & { tier?: string | null })[]
+}
+function normalizeData(result: ResponseData): Data {
+  if (!Array.isArray(result?.tournaments) || !result.meta) {
+    throw new Error('赛事数据格式异常')
+  }
+  return {
+    ...result,
+    tournaments: result.tournaments.map(t => ({
+      ...t,
+      tier: (typeof t.tier === 'string' && t.tier.trim()) || '未知'
+    }))
+  }
+}
 const date = (s: string | null) => s ? s.slice(0, 10) : '待定'
 export function Tournaments() {
   const [data, setData] = useState<Data | null>(null)
@@ -20,7 +35,7 @@ export function Tournaments() {
   useEffect(() => {
     const controller = new AbortController()
     setBusy(true); setError(''); setData(null)
-    api<Data>(`/api/tournaments?limit=50&offset=${offset}`, { signal: controller.signal }).then(result => { if (!controller.signal.aborted) setData(result) }).catch(e => { if (!controller.signal.aborted) setError(e.message) }).finally(() => { if (!controller.signal.aborted) setBusy(false) })
+    api<ResponseData>(`/api/tournaments?limit=50&offset=${offset}`, { signal: controller.signal }).then(result => { if (!controller.signal.aborted) setData(normalizeData(result)) }).catch(e => { if (!controller.signal.aborted) setError(e.message) }).finally(() => { if (!controller.signal.aborted) setBusy(false) })
     return () => controller.abort()
   }, [offset, revision])
   const all = data?.tournaments || []
