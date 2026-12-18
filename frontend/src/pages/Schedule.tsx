@@ -45,14 +45,14 @@ export function Schedule() {
   async function monitor(m: Match) {
     if (!m.gameId || busy) return
     setBusy(true)
-    try { await api('/api/monitors', { method: 'POST', body: JSON.stringify({ gameId: m.gameId, matchId: m.matchId }) }); localStorage.setItem('hexsight.game', m.gameId); window.location.href = '/' }
+    try { await api('/api/monitors', { method: 'POST', body: JSON.stringify({ gameId: m.gameId, matchId: m.matchId }) }); localStorage.setItem('hexsight.game', m.gameId); window.location.href = '/dashboard' }
     catch (e) { setError(e instanceof Error ? e.message : '启动失败'); setBusy(false) }
   }
   const team = (t: Team, side: string) => <div className={`sc-team ${side}`}><span className="sc-label">{side === 'blue' ? 'TEAM 01' : 'TEAM 02'}</span><div className="sc-team-name"><b>{t.code || '?'}</b><h2>{t.name || '战队待定'}</h2></div><p>首发阵容 · 等待官方公布</p><div className="sc-roles">{['TOP', 'JUG', 'MID', 'ADC', 'SUP'].map(r => <span key={r}>{r}<strong>—</strong></span>)}</div></div>
   const action = (m: Match) => <button className="sc-launch" disabled={!m.gameId || busy} onClick={() => void monitor(m)}>{m.gameId ? '⚡ 接入本场监控' : '等待小局 gameId 公布'}</button>
   const today = new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' })
   return <div className="schedule-page">
-    <SiteHeader current="/schedule" status={data?.demo_mode ? 'DEMO / 合成数据' : 'REST / SCHEDULE'} />
+    <SiteHeader current="/" status={data?.demo_mode ? 'DEMO / 合成数据' : 'REST / SCHEDULE'} />
     <main className="sc-main"><section className="sc-intro"><span className="sc-label">RADAR ACTIVE</span><span className="sc-kicker"> // UPCOMING 14 DAYS</span><div className="sc-title"><div><h1>待开赛程与雷达预警</h1><p>未来两周职业赛事 · 北京时间 UTC+8 · 自动同步 Cito 赛程</p></div><div className="sc-metrics"><span>今日待开 <b>{all.filter(m => m.startTime && new Date(m.startTime).toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' }) === today).length}</b></span><span>1小时内 <b>{all.filter(m => m.startTime && Date.parse(m.startTime) > now && Date.parse(m.startTime) - now <= 3600000).length}</b></span><span>刷新 <b>{(data?.refreshSeconds || 86400) >= 3600 ? `${(data?.refreshSeconds || 86400) / 3600}h` : `${data?.refreshSeconds}s`}</b></span></div></div><div className="sc-filters"><div><button className={league === 'all' ? 'active' : ''} onClick={() => setLeague('all')}>全部赛事 (ALL)</button>{Array.from(new Set(all.map(m => m.leagueSlug))).map(l => <button key={l} className={league === l ? 'active' : ''} onClick={() => setLeague(l)}>{all.find(m => m.leagueSlug === l)?.leagueName || l}</button>)}</div><select aria-label="赛制" value={format} onChange={e => setFormat(e.target.value)}><option value="all">全部赛制</option><option value="bo5">BO5</option><option value="bo3">BO3</option><option value="bo1">BO1</option></select><input aria-label="搜索赛程" placeholder="搜索战队、matchId 或 gameId…" value={query} onChange={e => setQuery(e.target.value)} /></div></section>
     {error && <div className="sc-error" role="alert">{error} {data && '· 以下为上次成功获取的赛程'} <button disabled={busy} onClick={() => setRevision(r => r + 1)}>重试</button></div>}
     {!data && busy && <div className="sc-empty" role="status">正在扫描赛事日历…</div>}
@@ -61,6 +61,6 @@ export function Schedule() {
     <div className="sc-queue-title"><h2>■ 接续赛程雷达表</h2><span>{matches.length} 场 · 按开赛时间排序</span></div>
     {data && !matches.length && <div className="sc-empty">{all.length ? '没有符合筛选条件的比赛' : '未来两周暂无已公布赛程'}<p>赛程将自动刷新，也可以调整筛选条件。</p></div>}
     <div className="sc-grid">{matches.map(m => <article className="sc-card" key={m.matchId}><div className="sc-card-heading"><span>{date(m.startTime)}</span><b>{m.leagueName} / {m.strategy || '待定'}</b></div><div className="sc-card-teams"><div><strong>{m.team1.code || '?'}</strong><h3>{m.team1.name || '待定'}</h3></div><b>VS</b><div><strong>{m.team2.code || '?'}</strong><h3>{m.team2.name || '待定'}</h3></div></div><p>{m.tournamentName}</p><p className="sc-clock">◷ {countdown(m.startTime, now)}</p><div className="sc-id">matchId: {m.matchId}<br/>gameId: {m.gameId || '尚未公布'}</div>{action(m)}</article>)}</div>
-    <footer className="sc-footer"><span>■ {busy ? '正在同步…' : error ? '同步异常' : '赛程就绪'} · {all.length} MATCHES LOADED</span><span>上次同步：{data ? date(data.fetchedAt) : '—'}</span><button disabled={busy} onClick={() => setRevision(r => r + 1)}>↻ 刷新赛程</button><a href="/">手动输入 gameId →</a></footer></main>
+    <footer className="sc-footer"><span>■ {busy ? '正在同步…' : error ? '同步异常' : '赛程就绪'} · {all.length} MATCHES LOADED</span><span>上次同步：{data ? date(data.fetchedAt) : '—'}</span><button disabled={busy} onClick={() => setRevision(r => r + 1)}>↻ 刷新赛程</button><a href="/dashboard">手动输入 gameId →</a></footer></main>
   </div>
 }

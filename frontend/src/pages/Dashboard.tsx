@@ -371,7 +371,7 @@ export function Dashboard() {
       </aside>
 
       <div className="workspace">
-        <SiteHeader current="/" status={list.demo_mode ? 'DEMO / 合成数据' : 'LIVE / MONITOR'} />
+        <SiteHeader current="/dashboard" status={list.demo_mode ? 'DEMO / 合成数据' : 'LIVE / MONITOR'} />
 
         <main>
           <div className="page-heading">

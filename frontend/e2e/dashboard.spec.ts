@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 test('手动开始停止、五路展示、刷新恢复与窄屏布局', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto('/')
+  await page.goto('/dashboard')
   await expect(page.getByText('把握赛场的每一次变化', { exact: false })).toBeVisible()
   await expect(page.getByText('演示模式', { exact: false })).toBeVisible()
   await page.getByRole('textbox', { name: 'Game ID', exact: true }).fill('e2e-game')
@@ -34,7 +34,7 @@ test('WebSocket 断线自动重连并用 REST 补偿', async ({ page }) => {
   })
   let latestCalls = 0
   page.on('request', req => { if (req.url().includes('/latest')) latestCalls++ })
-  await page.goto('/')
+  await page.goto('/dashboard')
   await page.getByRole('textbox', { name: 'Game ID', exact: true }).fill('reconnect-game')
   await page.getByRole('button', { name: '开始监控' }).click()
   await expect(page.getByText('推送已连接', { exact: true })).toBeVisible({ timeout: 10000 })
@@ -49,7 +49,7 @@ test('过期数据暂停判断、缺失字段显示横线', async ({ page }) => 
   await page.addInitScript(() => localStorage.setItem('hexsight.game', 'stale-game'))
   await page.route('**/api/games/stale-game/latest', route => route.fulfill({ json: snapshot }))
   await page.route('**/api/games/stale-game/history', route => route.fulfill({ json: { items: [], warnings: [] } }))
-  await page.goto('/')
+  await page.goto('/dashboard')
   await expect(page.getByText('暂停判断', { exact: true })).toBeVisible()
   await expect(page.getByText('数据过期', { exact: false })).toBeVisible()
   await expect(page.locator('.team-panel.red .gold-number')).toContainText('—')
