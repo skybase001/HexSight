@@ -2,6 +2,7 @@ import { SiteHeader } from '../components/SiteHeader'
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import './schedule.css'
+import { LiveMatches } from './LiveMatches'
 
 type Team = { name: string | null; code: string | null }
 type Match = { matchId: string; gameId: string | null; startTime: string | null; leagueName: string; leagueSlug: string; tournamentName: string; blockName: string | null; strategy: string | null; team1: Team; team2: Team }
@@ -42,7 +43,7 @@ export function Schedule() {
   const all = data?.items || []
   const matches = all.filter(m => (league === 'all' || m.leagueSlug === league) && (format === 'all' || m.strategy?.toLowerCase() === format) && `${m.team1.name} ${m.team1.code} ${m.team2.name} ${m.team2.code} ${m.matchId} ${m.gameId || ''}`.toLowerCase().includes(query.toLowerCase()))
   const focus = matches[0]
-  async function monitor(m: Match) {
+  async function monitor(m: Pick<Match, 'matchId' | 'gameId'>) {
     if (busy) return
     const params = new URLSearchParams({ matchId: m.matchId })
     setBusy(true)
@@ -63,6 +64,8 @@ export function Schedule() {
     {error && <div className="sc-error" role="alert">{error} {data && '· 以下为上次成功获取的赛程'} <button disabled={busy} onClick={() => setRevision(r => r + 1)}>重试</button></div>}
     {!data && busy && <div className="sc-empty" role="status">正在扫描赛事日历…</div>}
     {data?.demo_mode && <p className="sc-demo">演示模式：以下为合成赛程，不代表真实比赛。</p>}
+    <LiveMatches busy={busy} monitor={monitor} />
+    <div id="upcoming" />
     {focus && <section className="sc-focus"><div className="sc-focus-heading"><span className="sc-label">◆ 下一场焦点对阵</span><span>{focus.tournamentName} · {focus.strategy || '赛制待定'}</span><span className="sc-countdown">◷ {countdown(focus.startTime, now)}</span></div><div className="sc-arena">{team(focus.team1, 'blue')}<div className="sc-versus"><p>{date(focus.startTime)} CST</p><strong>VS</strong><p>{focus.blockName || '赛程阶段待定'}</p>{action(focus)}<small>gameId: {focus.gameId || '尚未公布'}</small></div>{team(focus.team2, 'red')}</div><div className="sc-facts"><div><b>赛事信息</b><p>{focus.leagueName} · {focus.tournamentName}</p></div><div><b>比赛标识</b><p>{focus.matchId}</p></div><div><b>赛前数据</b><p>胜率、对位分析将在数据可用后展示</p></div></div></section>}
     <div className="sc-queue-title"><h2>■ 接续赛程雷达表</h2><span>{matches.length} 场 · 按开赛时间排序</span></div>
     {data && !matches.length && <div className="sc-empty">{all.length ? '没有符合筛选条件的比赛' : '未来两周暂无已公布赛程'}<p>赛程将自动刷新，也可以调整筛选条件。</p></div>}

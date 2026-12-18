@@ -254,7 +254,7 @@ export function Dashboard() {
     const match = params.get('matchId') || ''
     const game = params.get('gameId') || ''
     const valid = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
-    return match
+    return match || game
       ? { match, game: valid.test(game) ? game : '' }
       : { match: '', game: localStorage.getItem('hexsight.game') || '' }
   })
@@ -313,7 +313,7 @@ export function Dashboard() {
   const allWarnings = [...new Set([...list.warnings, ...warnings])]
 
   const select = (id: string) => {
-    if (target.match) window.history.replaceState(null, '', '/dashboard')
+    if (target.match || target.game) window.history.replaceState(null, '', '/dashboard')
     setMatchInput('')
     setGameId(id)
     setGameInput(id)
