@@ -249,10 +249,29 @@ function SnapshotFeed({ items, now }: { items: Snapshot[]; now: number }) {
 }
 
 export function Dashboard() {
-  const [gameInput, setGameInput] = useState(() => localStorage.getItem('hexsight.game') || '')
-  const [matchInput, setMatchInput] = useState('')
-  const [gameId, setGameId] = useState(() => localStorage.getItem('hexsight.game') || '')
+  const [target] = useState(() => {
+    const params = new URLSearchParams(window.location.search)
+    const match = params.get('matchId') || ''
+    const game = params.get('gameId') || ''
+    const valid = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
+    return match
+      ? { match, game: valid.test(game) ? game : '' }
+      : { match: '', game: localStorage.getItem('hexsight.game') || '' }
+  })
+  const [gameInput, setGameInput] = useState(target.game)
+  const [matchInput, setMatchInput] = useState(target.match)
+  const [gameId, setGameId] = useState(target.game)
   const [list, setList] = useState<MonitorList>(emptyList)
+  const waiting = !!target.match && !gameId && !gameInput && matchInput === target.match
+  useEffect(() => {
+    if (!waiting) return
+    const active = list.items.find(m => m.match_id === target.match && m.state === 'running')
+    if (active) {
+      setGameId(active.game_id)
+      setGameInput(active.game_id)
+    }
+  }, [waiting, list.items, target.match])
+
   const [requestError, setRequestError] = useState('')
   const [busy, setBusy] = useState(false)
   const [now, setNow] = useState(Date.now())
@@ -294,6 +313,8 @@ export function Dashboard() {
   const allWarnings = [...new Set([...list.warnings, ...warnings])]
 
   const select = (id: string) => {
+    if (target.match) window.history.replaceState(null, '', '/dashboard')
+    setMatchInput('')
     setGameId(id)
     setGameInput(id)
     setRequestError('')
@@ -317,7 +338,6 @@ export function Dashboard() {
         body: JSON.stringify({ gameId: id, matchId: match || null }),
       })
       select(id)
-      setMatchInput('')
       refreshList()
     } catch {
       setRequestError('启动失败，请检查 gameId 或后端日志')
@@ -398,6 +418,11 @@ export function Dashboard() {
           {list.demo_mode && (
             <div className="notice demo" role="status">
               演示模式：当前为合成测试数据，不连接真实赛事，不消耗 Cito 配额
+            </div>
+          )}
+          {waiting && (
+            <div className="notice" role="status" style={{ overflowWrap: 'anywhere' }}>
+              {target.match} · 暂无运行中的小局监控。每 10 秒查找本场监控，也可在下方输入 gameId 启动。
             </div>
           )}
           {(requestError || error) && (

@@ -43,13 +43,19 @@ export function Schedule() {
   const matches = all.filter(m => (league === 'all' || m.leagueSlug === league) && (format === 'all' || m.strategy?.toLowerCase() === format) && `${m.team1.name} ${m.team1.code} ${m.team2.name} ${m.team2.code} ${m.matchId} ${m.gameId || ''}`.toLowerCase().includes(query.toLowerCase()))
   const focus = matches[0]
   async function monitor(m: Match) {
-    if (!m.gameId || busy) return
+    if (busy) return
+    const params = new URLSearchParams({ matchId: m.matchId })
     setBusy(true)
-    try { await api('/api/monitors', { method: 'POST', body: JSON.stringify({ gameId: m.gameId, matchId: m.matchId }) }); localStorage.setItem('hexsight.game', m.gameId); window.location.href = '/dashboard' }
-    catch (e) { setError(e instanceof Error ? e.message : '启动失败'); setBusy(false) }
+    try {
+      if (m.gameId) {
+        await api('/api/monitors', { method: 'POST', body: JSON.stringify({ gameId: m.gameId, matchId: m.matchId }) })
+        params.set('gameId', m.gameId)
+      }
+      window.location.href = '/dashboard?' + params
+    } catch (e) { setError(e instanceof Error ? e.message : '启动失败'); setBusy(false) }
   }
   const team = (t: Team, side: string) => <div className={`sc-team ${side}`}><span className="sc-label">{side === 'blue' ? 'TEAM 01' : 'TEAM 02'}</span><div className="sc-team-name"><b>{t.code || '?'}</b><h2>{t.name || '战队待定'}</h2></div><p>首发阵容 · 等待官方公布</p><div className="sc-roles">{['TOP', 'JUG', 'MID', 'ADC', 'SUP'].map(r => <span key={r}>{r}<strong>—</strong></span>)}</div></div>
-  const action = (m: Match) => <button className="sc-launch" disabled={!m.gameId || busy} onClick={() => void monitor(m)}>{m.gameId ? '⚡ 接入本场监控' : '等待小局 gameId 公布'}</button>
+  const action = (m: Match) => <button className="sc-launch" disabled={busy} onClick={() => void monitor(m)}>⚡ 进入本场监控大屏</button>
   const today = new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' })
   return <div className="schedule-page">
     <SiteHeader current="/" status={data?.demo_mode ? 'DEMO / 合成数据' : 'REST / SCHEDULE'} />
@@ -60,7 +66,7 @@ export function Schedule() {
     {focus && <section className="sc-focus"><div className="sc-focus-heading"><span className="sc-label">◆ 下一场焦点对阵</span><span>{focus.tournamentName} · {focus.strategy || '赛制待定'}</span><span className="sc-countdown">◷ {countdown(focus.startTime, now)}</span></div><div className="sc-arena">{team(focus.team1, 'blue')}<div className="sc-versus"><p>{date(focus.startTime)} CST</p><strong>VS</strong><p>{focus.blockName || '赛程阶段待定'}</p>{action(focus)}<small>gameId: {focus.gameId || '尚未公布'}</small></div>{team(focus.team2, 'red')}</div><div className="sc-facts"><div><b>赛事信息</b><p>{focus.leagueName} · {focus.tournamentName}</p></div><div><b>比赛标识</b><p>{focus.matchId}</p></div><div><b>赛前数据</b><p>胜率、对位分析将在数据可用后展示</p></div></div></section>}
     <div className="sc-queue-title"><h2>■ 接续赛程雷达表</h2><span>{matches.length} 场 · 按开赛时间排序</span></div>
     {data && !matches.length && <div className="sc-empty">{all.length ? '没有符合筛选条件的比赛' : '未来两周暂无已公布赛程'}<p>赛程将自动刷新，也可以调整筛选条件。</p></div>}
-    <div className="sc-grid">{matches.map(m => <article className="sc-card" key={m.matchId}><div className="sc-card-heading"><span>{date(m.startTime)}</span><b>{m.leagueName} / {m.strategy || '待定'}</b></div><div className="sc-card-teams"><div><strong>{m.team1.code || '?'}</strong><h3>{m.team1.name || '待定'}</h3></div><b>VS</b><div><strong>{m.team2.code || '?'}</strong><h3>{m.team2.name || '待定'}</h3></div></div><p>{m.tournamentName}</p><p className="sc-clock">◷ {countdown(m.startTime, now)}</p><div className="sc-id">matchId: {m.matchId}<br/>gameId: {m.gameId || '尚未公布'}</div>{action(m)}</article>)}</div>
+    <div className="sc-grid">{matches.map(m => <article className="sc-card" key={m.matchId}><div className="sc-card-heading"><span>{date(m.startTime)}</span><b>{m.leagueName} / {m.strategy || '待定'}</b></div><div className="sc-card-teams"><div><strong>{m.team1.code || '?'}</strong><h3>{m.team1.name || '待定'}</h3></div><b>VS</b><div><strong>{m.team2.code || '?'}</strong><h3>{m.team2.name || '待定'}</h3></div></div><p>{m.tournamentName}</p><p className="sc-clock">◷ {countdown(m.startTime, now)}</p><div className="sc-id"><span>matchId: {m.matchId}</span><span>gameId: {m.gameId || '尚未公布'}</span></div>{action(m)}</article>)}</div>
     <footer className="sc-footer"><span>■ {busy ? '正在同步…' : error ? '同步异常' : '赛程就绪'} · {all.length} MATCHES LOADED</span><span>上次同步：{data ? date(data.fetchedAt) : '—'}</span><button disabled={busy} onClick={() => setRevision(r => r + 1)}>↻ 刷新赛程</button><a href="/dashboard">手动输入 gameId →</a></footer></main>
   </div>
 }
