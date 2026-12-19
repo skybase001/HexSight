@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Path, Query, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 from backend.app.clients.cito import CitoError
-from backend.app.services.gold import gold_points
+from backend.app.services.postgame import postgame_data
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -77,10 +77,10 @@ async def latest(game_id: GameId, request: Request):
 async def postgame(game_id: GameId, request: Request):
     state = request.app.state
     if state.settings.demo_mode:
-        return {'items': []}
+        return {'items': [], 'events': []}
     try:
         body = await state.client.get(f'lol/games/{game_id}/postgame')
-        return {'items': gold_points(body, game_id)}
+        return postgame_data(body, game_id)
     except CitoError as error:
         raise HTTPException(502, detail={'code': error.code, 'message': str(error)}) from None
 

@@ -13,7 +13,12 @@ test('赛后曲线支持直接回看、选择采样点和窄屏展示', async ({
   let reads = 0
   await page.route('**/api/games/chart-test/postgame', route => {
     reads++
-    return route.fulfill({ json: { items: [
+    return route.fulfill({ json: { events: [
+      { seconds: 227, side: 'red', teamSlug: 'dk', eventType: 'PLATE', objectiveType: 'BOT' },
+      { seconds: 410, side: 'red', teamSlug: 'dk', eventType: 'DRAGON', objectiveType: 'cloud' },
+      { seconds: 944, side: 'red', teamSlug: 'dk', eventType: 'CHAMPION_KILL', playerName: 'Smash', victimName: 'Cuzz' },
+      { seconds: 944, side: 'red', teamSlug: 'dk', eventType: 'CHAMPION_KILL', playerName: 'Smash', victimName: 'Career' },
+    ], items: [
       { seconds: 0, blue: 2500, red: 2500, diff: 0 },
       { seconds: 60, blue: 2530, red: 2505, diff: 25 },
       { seconds: 1380, blue: 37944, red: 52846, diff: -14902 },
@@ -33,7 +38,16 @@ test('赛后曲线支持直接回看、选择采样点和窄屏展示', async ({
   await expect(chart).toContainText('蓝方领先 25')
   await chart.getByText('最新').click()
   await expect(chart).toContainText('红方领先 14,902')
+  const timeline = page.getByRole('region', { name: '对局关键事件时间线' })
+  await expect(timeline).toContainText('共 3 个事件')
+  await expect(timeline).toContainText('云端亚龙')
+  await timeline.getByRole('button', { name: /15:44/ }).click()
+  await expect(timeline).toContainText('Smash 击杀 Career')
+  await timeline.getByRole('button', { name: '全部' }).click()
+  await expect(timeline).toContainText('共 4 个事件')
+  await expect(timeline).toContainText('下路镀层')
   await page.setViewportSize({ width: 375, height: 844 })
+  expect(await timeline.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true)
   expect(await chart.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true)
   expect(reads).toBe(1)
 })

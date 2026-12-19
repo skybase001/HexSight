@@ -22,6 +22,8 @@ import {
 import { api } from '../api/client'
 import type { MonitorList, Snapshot, Team } from '../api/types'
 import { useMonitor } from '../hooks/useMonitor'
+import { usePostgame } from '../hooks/usePostgame'
+import { EventTimeline } from '../components/EventTimeline'
 import { GoldTimeline } from '../components/GoldTimeline'
 import { Trend } from '../components/Trend'
 import { Equipment } from '../components/Equipment'
@@ -311,6 +313,9 @@ export function Dashboard() {
   const score = fresh ? snapshot?.advantage.score ?? null : null
   const direction = score == null ? 'unknown' : snapshot!.advantage.direction
   const label = { blue: '蓝方领先', red: '红方领先', even: '双方均势', unknown: snapshot ? '暂停判断' : '等待比赛数据' }[direction]
+  const finished = (snapshot?.game_id === gameId && ['finished', 'completed', 'ended', 'game_over', 'gameover'].includes(snapshot.game_state.toLowerCase()))
+    || (status?.game_id === gameId && status.reason === '比赛已结束')
+  const postgame = usePostgame(gameId, finished || replayId === gameId)
   const active = status?.state === 'running'
   const allWarnings = [...new Set([...list.warnings, ...warnings])]
 
@@ -561,14 +566,13 @@ export function Dashboard() {
             </div>
           </section>
 
+          <EventTimeline key={gameId} postgame={postgame} />
           <div className="main-grid">
             <div className="main-left">
               <GoldTimeline key={gameId} gameId={gameId} history={history}
                 pendingId={gameInput.trim() !== gameId ? gameInput.trim() : ''}
                 onReplay={id => { select(id); setReplayId(id) }}
-                replay={!!gameId && replayId === gameId}
-                finished={(snapshot?.game_id === gameId && ['finished', 'completed', 'ended', 'game_over', 'gameover'].includes(snapshot.game_state.toLowerCase()))
-                  || (status?.game_id === gameId && status.reason === '比赛已结束')} />
+                postgame={postgame} />
               <section className="panel trend" aria-label="优势走势">
               <div className="section-heading">
                 <h2>

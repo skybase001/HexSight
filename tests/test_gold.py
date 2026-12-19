@@ -11,7 +11,9 @@ async def test_postgame_chart(settings):
 
     def respond(request):
         assert request.url.path == f'/api/v1/lol/games/{game}/postgame'
-        return httpx.Response(200, json={'gameId': game, 'goldGraph': [
+        return httpx.Response(200, json={'gameId': game, 'timeline': [
+            {'timestamp': 410000, 'eventType': 'DRAGON', 'side': 'red', 'objectiveType': 'cloud'},
+        ], 'goldGraph': [
             {'timestamp': 60000, 'blueGold': 2530, 'redGold': 2505},
             {'timestamp': 0, 'blueGold': 2500, 'redGold': 2500},
             {'timestamp': 120000, 'blueGold': None, 'redGold': 4100},
@@ -26,6 +28,7 @@ async def test_postgame_chart(settings):
     ) as api:
         response = await api.get(f'/api/games/{game}/postgame')
         assert response.status_code == 200
+        assert response.json()['events'][0]['seconds'] == 410
         assert response.json()['items'] == [
             {'seconds': 0, 'blue': 2500, 'red': 2500, 'diff': 0},
             {'seconds': 60, 'blue': 2530, 'red': 2505, 'diff': 25},
@@ -42,3 +45,22 @@ def test_postgame_no_graph():
 def test_postgame_rejects_bad_data(bad):
     with pytest.raises(CitoError):
         gold_points(bad, 'test')
+
+
+def test_postgame_events_preserve_simultaneous_kills_and_sort():
+    from backend.app.services.postgame import postgame_data
+
+    kill = dict(timestamp=944000, eventType='CHAMPION_KILL', side='red', teamSlug='dk', playerName='Smash')
+    body = {'data': {'timeline': [
+        {**kill, 'victimName': 'Cuzz'}, {**kill, 'victimName': 'Career'},
+        dict(timestamp=410000, eventType='DRAGON', side='red', objectiveType='cloud'),
+        None, {'eventType': 'TOWER', 'side': 'blue'},
+    ]}}
+    result = postgame_data(body, 'test')
+    assert result['items'] == []
+    dragon, first, second = result['events']
+    assert dragon['seconds'] == 410 and dragon['objectiveType'] == 'cloud'
+    assert first['seconds'] == second['seconds'] == 944
+    assert [first['victimName'], second['victimName']] == ['Cuzz', 'Career']
+    body['data']['dataQuality'] = {'timelineAvailable': False}
+    assert postgame_data(body, 'test')['events'] == []

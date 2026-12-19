@@ -1,11 +1,10 @@
 import { ChartNoAxesCombined, CircleHelp } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { api } from '../api/client'
+import type { GoldPoint as Point, usePostgame } from '../hooks/usePostgame'
 import type { Snapshot } from '../api/types'
 import './goldTimeline.css'
 
-type Point = { seconds: number; blue: number; red: number; diff: number }
-type Props = { gameId: string; history: Snapshot[]; finished: boolean; replay: boolean; pendingId: string; onReplay: (id: string) => void }
+type Props = { gameId: string; history: Snapshot[]; postgame: ReturnType<typeof usePostgame>; pendingId: string; onReplay: (id: string) => void }
 
 const clock = (s: number) => [Math.floor(s / 60), Math.floor(s % 60)].map(n => String(n).padStart(2, '0')).join(':')
 const gold = (n: number) => n.toLocaleString('en-US')
@@ -21,30 +20,10 @@ function snapshotPoints(history: Snapshot[], gameId: string) {
   return [...map.values()].sort((a, b) => a.seconds - b.seconds)
 }
 
-export function GoldTimeline({ gameId, history, finished, replay, pendingId, onReplay }: Props) {
-  const [archive, setArchive] = useState<Point[]>([])
-  const [message, setMessage] = useState('')
-  const [retry, setRetry] = useState(0)
-  const requested = finished || replay || retry > 0
-  const [loading, setLoading] = useState(false)
+export function GoldTimeline({ gameId, history, postgame, pendingId, onReplay }: Props) {
+  const { items: archive, loading, retry } = postgame
+  const message = postgame.error || postgame.message
   const live = useMemo(() => snapshotPoints(history, gameId), [history, gameId])
-  useEffect(() => {
-    if (!gameId || !requested) return
-    const controller = new AbortController()
-    const { signal } = controller
-    setLoading(true)
-    setMessage('')
-    api<{items: Point[]}>(`/api/games/${gameId}/postgame`, { signal })
-      .then(({ items }) => {
-        if (signal.aborted) return
-        if (items.length) setArchive(items)
-        else setMessage('暂无赛后经济数据')
-      })
-      .catch(e => { if (!signal.aborted) setMessage(e.message || '赛后数据读取失败') })
-      .finally(() => { if (!signal.aborted) setLoading(false) })
-    return () => controller.abort()
-  }, [gameId, requested, retry])
-
   const points = archive.length ? archive : live
   return <section className="panel gold-timeline" aria-label="双方经济差曲线">
     <div className="gt-title">
@@ -58,7 +37,7 @@ export function GoldTimeline({ gameId, history, finished, replay, pendingId, onR
         onClick={() => onReplay(pendingId)}>读取赛后曲线</button>
     </div> : gameId && !archive.length && <div className="gt-source">
       <span role="status">{message || (live.length ? '最近 30 分钟快照' : '等待有效经济快照')}</span>
-      <button disabled={loading} onClick={() => setRetry(n => n + 1)}>
+      <button disabled={loading} onClick={retry}>
         {loading ? '读取中…' : message ? '重试赛后数据' : '读取赛后曲线'}
       </button>
     </div>}
@@ -74,6 +53,7 @@ function GoldPlot({ points }: { points: Point[] }) {
     observer.observe(plot.current!)
     return () => observer.disconnect()
   }, [])
+  const [hover, setHover] = useState<number | null>(null)
   const last = points.at(-1)
   const start = points[0]?.seconds ?? 0
   const end = last ? Math.max(last.seconds, start + 1) : 1800
@@ -88,7 +68,7 @@ function GoldPlot({ points }: { points: Point[] }) {
     if (x(t) - x(start) >= 48 && x(end) - x(t) >= 48) ticks.push(t)
   }
   ticks.push(end)
-  const index = cursor == null ? points.length - 1 : Math.min(cursor, points.length - 1)
+  const index = Math.min(hover ?? cursor ?? points.length - 1, points.length - 1)
   const current = points[index]
   const line = points.map((p, i) => i ? `H${x(p.seconds)}V${y(p.diff)}` : `M${x(p.seconds)},${y(p.diff)}`).join('')
   return <div className="gt-graph">
@@ -99,11 +79,11 @@ function GoldPlot({ points }: { points: Point[] }) {
     </div>
     <div ref={plot} className="gt-plot">
       <svg width="100%" height="204" viewBox={`0 0 ${width} 204`} aria-label="蓝方经济减红方经济，正值蓝方领先，负值红方领先"
-        role="img" onPointerLeave={() => setCursor(null)}
+        role="img" onPointerLeave={() => setHover(null)}
         onPointerMove={event => {
-          if (!last) return
+          if (!last || (event.pointerType === 'mouse' && !event.movementX && !event.movementY)) return
           const t = start + (event.clientX - event.currentTarget.getBoundingClientRect().left - 44) / (width - 66) * (end - start)
-          setCursor(points.reduce((best, p, i) => Math.abs(p.seconds - t) < Math.abs(points[best].seconds - t) ? i : best, 0))
+          setHover(points.reduce((best, p, i) => Math.abs(p.seconds - t) < Math.abs(points[best].seconds - t) ? i : best, 0))
         }}>
         <defs>
           <linearGradient id="gold-side" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="192">
@@ -135,8 +115,8 @@ function GoldPlot({ points }: { points: Point[] }) {
       <b>{clock(current.seconds)}</b>
       <input type="range" min={0} max={points.length - 1} value={index} aria-label="查看经济曲线时间点"
         aria-valuetext={clock(current.seconds) + ' ' + lead(current.diff)}
-        onChange={e => setCursor(Number(e.target.value))} />
-      <button onClick={() => setCursor(null)}>最新</button>
+        onChange={e => { setHover(null); setCursor(Number(e.target.value)) }} />
+      <button onClick={() => { setHover(null); setCursor(null) }}>最新</button>
     </div>}
   </div>
 }
