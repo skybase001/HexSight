@@ -1,0 +1,62 @@
+.panel.gold-timeline {
+  border-color: #ecc300;
+  background: #211d25;
+  padding: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.gt-title, .gt-title h2, .gt-values, .gt-scrub, .gt-source, .gt-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gt-title { margin-bottom: 12px; flex-wrap: wrap; }
+.gt-title h2 { font-size: 17px; color: #ffda2e; margin: 0; }
+.gt-title small { font: bold 11px monospace; letter-spacing: 1px; }
+.gt-title > span {
+  font: bold 11px monospace;
+  color: #ffdf57;
+  background: #171319;
+  border: 1px solid #736332;
+  padding: 4px 8px;
+}
+.gt-title > span::before { content: '▪ '; }
+.gt-graph { background: #100d14; border: 1px solid #584243; box-shadow: 2px 2px black; }
+.gt-values { flex-wrap: wrap; padding: 10px 12px; font-size: 12px; border-bottom: 1px solid #39313e; }
+.gt-values strong, .gt-scrub b { color: #ffda2e; }
+.gt-blue { color: #80c1ff; }
+.gt-red { color: #ff9292; }
+.gt-plot { position: relative; }
+.gt-plot svg { display: block; font: 10px monospace; cursor: crosshair; }
+.gt-empty {
+  position: absolute;
+  top: 47%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 12px 16px;
+  background: #211d25;
+  color: #ffda2e;
+  border: 1px dashed #ecc300;
+  box-shadow: 3px 3px black;
+}
+.gt-scrub { padding: 6px 12px; border-top: 1px solid #39313e; font: 12px monospace; }
+.gt-scrub input { min-width: 0; flex: 1; cursor: pointer; accent-color: #ecc300; }
+.gt-source { margin-top: 10px; font-size: 12px; color: #c4b8c8; }
+.gold-timeline button {
+  padding: 4px 8px;
+  background: #302a36;
+  color: #efebf5;
+  border: 1px solid #63596b;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.gold-timeline button:hover { color: #ffda2e; border-color: #ecc300; }
+.gold-timeline { container-type: inline-size; }
+@container (max-width: 360px) {
+  .gt-title small { display: none; }
+  .gt-title h2 { font-size: 15px; }
+  .gt-values strong { order: 1; width: 100%; text-align: center; }
+}

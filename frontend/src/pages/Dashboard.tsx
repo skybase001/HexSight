@@ -22,6 +22,7 @@ import {
 import { api } from '../api/client'
 import type { MonitorList, Snapshot, Team } from '../api/types'
 import { useMonitor } from '../hooks/useMonitor'
+import { GoldTimeline } from '../components/GoldTimeline'
 import { Trend } from '../components/Trend'
 import { Equipment } from '../components/Equipment'
 
@@ -261,6 +262,7 @@ export function Dashboard() {
   const [gameInput, setGameInput] = useState(target.game)
   const [matchInput, setMatchInput] = useState(target.match)
   const [gameId, setGameId] = useState(target.game)
+  const [replayId, setReplayId] = useState('')
   const [list, setList] = useState<MonitorList>(emptyList)
   const waiting = !!target.match && !gameId && !gameInput && matchInput === target.match
   useEffect(() => {
@@ -313,6 +315,7 @@ export function Dashboard() {
   const allWarnings = [...new Set([...list.warnings, ...warnings])]
 
   const select = (id: string) => {
+    setReplayId('')
     if (target.match || target.game) window.history.replaceState(null, '', '/dashboard')
     setMatchInput('')
     setGameId(id)
@@ -560,6 +563,12 @@ export function Dashboard() {
 
           <div className="main-grid">
             <div className="main-left">
+              <GoldTimeline key={gameId} gameId={gameId} history={history}
+                pendingId={gameInput.trim() !== gameId ? gameInput.trim() : ''}
+                onReplay={id => { select(id); setReplayId(id) }}
+                replay={!!gameId && replayId === gameId}
+                finished={(snapshot?.game_id === gameId && ['finished', 'completed', 'ended', 'game_over', 'gameover'].includes(snapshot.game_state.toLowerCase()))
+                  || (status?.game_id === gameId && status.reason === '比赛已结束')} />
               <section className="panel trend" aria-label="优势走势">
               <div className="section-heading">
                 <h2>

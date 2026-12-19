@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Path, Query, Request, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 from backend.app.clients.cito import CitoError
+from backend.app.services.gold import gold_points
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -70,6 +71,18 @@ async def latest(game_id: GameId, request: Request):
     if value is None:
         raise HTTPException(404, '尚无快照，请先开始监控并等待采集')
     return value
+
+
+@router.get('/api/games/{game_id}/postgame')
+async def postgame(game_id: GameId, request: Request):
+    state = request.app.state
+    if state.settings.demo_mode:
+        return {'items': []}
+    try:
+        body = await state.client.get(f'lol/games/{game_id}/postgame')
+        return {'items': gold_points(body, game_id)}
+    except CitoError as error:
+        raise HTTPException(502, detail={'code': error.code, 'message': str(error)}) from None
 
 
 @router.get('/api/games/{game_id}/history')
