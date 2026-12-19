@@ -22,10 +22,14 @@ function TeamLogo({ team }: { team: Team }) {
 
 function countdown(value: string | null, now: number) {
   if (!value) return '时间待定'
-  const seconds = Math.floor((Date.parse(value) - now) / 1000)
+  const seconds = Math.ceil((Date.parse(value) - now) / 1000)
+  if (!Number.isFinite(seconds)) return '时间待定'
   if (seconds <= 0) return '等待开赛确认'
-  const hours = Math.floor(seconds / 3600)
-  return `${String(hours).padStart(2, '0')}:${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+  const days = Math.floor(seconds / 86400)
+  const hours = Math.floor(seconds / 3600) % 24
+  const minutes = Math.floor(seconds / 60) % 60
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${days ? days + '天 ' : ''}${pad(hours)}时 ${pad(minutes)}分 ${pad(seconds % 60)}秒`
 }
 export function Schedule() {
   const [data, setData] = useState<ScheduleData | null>(null)
