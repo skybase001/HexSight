@@ -35,6 +35,9 @@ class DemoClient:
     async def close(self):
         pass
 
+    async def live(self):
+        return {'data': []}
+
     async def upcoming(self):
         from datetime import timedelta
         return {'data': [dict(matchId=f'demo-match-{i}', gameId=f'demo-game-{i}',

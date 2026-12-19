@@ -10,13 +10,15 @@ on:
 permissions:
   contents: read
 
-# 填写下面两处地址后启用对应上传步骤。
-# 镜像仓库凭据：Secrets.REGISTRY_USERNAME / Secrets.REGISTRY_PASSWORD
+# Actions 仓库变量控制推送目标和部署来源。GHCR 使用内置 GITHUB_TOKEN。
+# 阿里云凭据：Secrets.REGISTRY_USERNAME / Secrets.REGISTRY_PASSWORD
 # SCP 凭据：Secrets.FRONTEND_SSH_PRIVATE_KEY / Secrets.FRONTEND_SSH_KNOWN_HOSTS
 # FRONTEND_SSH_KNOWN_HOSTS 应填写经过核实的目标服务器 SSH host key。
 env:
-  REGISTRY: 'crpi-9jwlonaugv9hai08.cn-guangzhou.personal.cr.aliyuncs.com/snake-2001' # 例如 registry.example.com（不带 https://）
-  BACKEND_IMAGE: hexsight-backend:latest # 按仓库要求调整命名空间/镜像名
+  IMAGE_PUSH_TARGET: ${{ vars.IMAGE_PUSH_TARGET || 'both' }}
+  IMAGE_PULL_SOURCE: ${{ vars.IMAGE_PULL_SOURCE || 'aliyun' }}
+  REGISTRY: 'crpi-9jwlonaugv9hai08.cn-guangzhou.personal.cr.aliyuncs.com/snake-2001'
+  BACKEND_IMAGE: hexsight-backend
   FRONTEND_DESTINATION: 'app@8.134.95.226:/data/software/nginx/html/hexsight' # 例如 deploy@example.com:/var/www/hexsight/（目录需已存在）
   FRONTEND_SSH_PORT: '22'
 
@@ -25,7 +27,34 @@ jobs:
   Building:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
     steps:
+      - name: Prepare image registries
+        id: registries
+        if: github.workflow == 'CI' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        shell: bash
+        run: |
+          case "$IMAGE_PUSH_TARGET" in
+            aliyun|ghcr|both) ;;
+            *) echo "::error::IMAGE_PUSH_TARGET must be aliyun, ghcr, or both."; exit 1 ;;
+          esac
+          case "$IMAGE_PULL_SOURCE" in
+            aliyun|ghcr) ;;
+            *) echo "::error::IMAGE_PULL_SOURCE must be aliyun or ghcr."; exit 1 ;;
+          esac
+          if [[ "$IMAGE_PUSH_TARGET" != both && "$IMAGE_PUSH_TARGET" != "$IMAGE_PULL_SOURCE" ]]; then
+            echo "::error::IMAGE_PULL_SOURCE must be included in IMAGE_PUSH_TARGET."
+            exit 1
+          fi
+          if [[ "$IMAGE_PUSH_TARGET" != ghcr ]]; then
+            echo "aliyun_host=${REGISTRY%%/*}" >> "$GITHUB_OUTPUT"
+            echo "aliyun=$REGISTRY/$BACKEND_IMAGE" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ "$IMAGE_PUSH_TARGET" != aliyun ]]; then
+            echo "ghcr=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -53,7 +82,8 @@ jobs:
           file: backend/Dockerfile
           load: true
           push: false
-          tags: hexsight-backend:sha-${{ github.sha }}
+          tags: ${{ env.BACKEND_IMAGE }}:sha-${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
       # 2. 构建前端静态文件，输出到 frontend/dist/。
@@ -61,21 +91,35 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-      # 3. 测试全部通过后推送已构建的镜像。
-      # 仅 main/master 的 push 或手动触发时上传；被 CD 调用时不重复上传。
-      - name: Log in to image registry
-        if: env.REGISTRY != '' && github.workflow == 'CI' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      # 3. 同一份构建产物推送到选中的仓库，CD 按提交 SHA 拉取。
+      - name: Log in to Alibaba Cloud registry
+        if: steps.registries.outputs.aliyun != ''
         uses: docker/login-action@v3
         with:
-          registry: ${{ env.REGISTRY }}
+          registry: ${{ steps.registries.outputs.aliyun_host }}
           username: ${{ secrets.REGISTRY_USERNAME }}
           password: ${{ secrets.REGISTRY_PASSWORD }}
+      - name: Log in to GHCR
+        if: steps.registries.outputs.ghcr != ''
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Push backend Docker image
-        if: env.REGISTRY != '' && github.workflow == 'CI' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        if: steps.registries.outputs.aliyun != '' || steps.registries.outputs.ghcr != ''
+        shell: bash
+        env:
+          ALIYUN_IMAGE: ${{ steps.registries.outputs.aliyun }}
+          GHCR_IMAGE: ${{ steps.registries.outputs.ghcr }}
         run: |
-          image="${REGISTRY}/${BACKEND_IMAGE}"
-          docker tag "hexsight-backend:sha-${GITHUB_SHA}" "$image"
-          docker push "$image"
+          for image in "$ALIYUN_IMAGE" "$GHCR_IMAGE"; do
+            [[ -n "$image" ]] || continue
+            for tag in "sha-$GITHUB_SHA" latest; do
+              docker tag "$BACKEND_IMAGE:sha-$GITHUB_SHA" "$image:$tag"
+              docker push "$image:$tag"
+            done
+          done
 
       # 4. 将前端构建产物上传到指定服务器目录。
       - name: Upload frontend via SCP
@@ -100,6 +144,9 @@ jobs:
 
   deploy:
     needs: Building
+    permissions:
+      contents: read
+      packages: read
     if: github.workflow == 'CI' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     uses: ./.github/workflows/cd.yml
     secrets: inherit

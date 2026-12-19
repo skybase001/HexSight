@@ -30,6 +30,14 @@ async def schedule(request: Request):
         raise HTTPException(502, detail={'code': error.code, 'message': str(error)}) from None
 
 
+@router.get('/api/schedule/live')
+async def live_matches(request: Request):
+    try:
+        return await request.app.state.schedule.live()
+    except CitoError as error:
+        raise HTTPException(502, detail={'code': error.code, 'message': str(error)}) from None
+
+
 class StartRequest(BaseModel):
     gameId: str = Field(pattern=ID_PATTERN, max_length=64)
     matchId: str | None = Field(default=None, pattern=ID_PATTERN, max_length=64)

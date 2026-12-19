@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: backend-deployment
@@ -17,7 +18,9 @@ jobs:
     steps:
       - name: Deploy backend with Docker Compose
         env:
-          REGISTRY_HOST: crpi-9jwlonaugv9hai08.cn-guangzhou.personal.cr.aliyuncs.com
+          IMAGE_PULL_SOURCE: ${{ vars.IMAGE_PULL_SOURCE || 'aliyun' }}
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
           REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
@@ -34,6 +37,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          case "$IMAGE_PULL_SOURCE" in
+            aliyun)
+              REGISTRY_HOST=crpi-9jwlonaugv9hai08.cn-guangzhou.personal.cr.aliyuncs.com
+              DEPLOY_IMAGE="$REGISTRY_HOST/snake-2001/hexsight-backend:sha-$GITHUB_SHA"
+              ;;
+            ghcr)
+              REGISTRY_HOST=ghcr.io
+              REGISTRY_USERNAME="$GHCR_USERNAME"
+              REGISTRY_PASSWORD="$GHCR_TOKEN"
+              DEPLOY_IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:sha-$GITHUB_SHA"
+              ;;
+            *) echo "::error::IMAGE_PULL_SOURCE must be aliyun or ghcr."; exit 1 ;;
+          esac
+          unset GHCR_TOKEN
           for name in REGISTRY_USERNAME REGISTRY_PASSWORD DEPLOY_HOST DEPLOY_USER DEPLOY_COMPOSE_FILE SSH_PRIVATE_KEY SSH_KNOWN_HOSTS BASTION_HOST BASTION_USER BASTION_SSH_PRIVATE_KEY BASTION_SSH_KNOWN_HOSTS; do
             if [[ -z "${!name}" ]]; then
               echo "::error::Configure $name in repository Actions variables/secrets."
@@ -83,6 +100,7 @@ jobs:
           # Send shell-escaped credentials over encrypted stdin, not command arguments.
           {
           printf 'REGISTRY_HOST=%q\nREGISTRY_USERNAME=%q\nREGISTRY_PASSWORD=%q\n' "$REGISTRY_HOST" "$REGISTRY_USERNAME" "$REGISTRY_PASSWORD"
+          printf 'DEPLOY_IMAGE=%q\n' "$DEPLOY_IMAGE"
           cat <<'REMOTE'
           set -euo pipefail
           compose_file="$1"
@@ -91,9 +109,13 @@ jobs:
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
           printf '%s' "$REGISTRY_PASSWORD" | docker login "$REGISTRY_HOST" --username "$REGISTRY_USERNAME" --password-stdin
           unset REGISTRY_PASSWORD
-          docker compose -f "$compose_file" config --quiet
-          docker compose -f "$compose_file" pull backend
-          docker compose -f "$compose_file" up -d --no-deps --wait --wait-timeout 120 backend
-          docker compose -f "$compose_file" ps backend
+          # Override the backend image even when the server Compose file pins latest.
+          override="$DOCKER_CONFIG/backend.yml"
+          printf 'services:\n  backend:\n    image: "%s"\n' "$DEPLOY_IMAGE" > "$override"
+          compose=(docker compose -f "$compose_file" -f "$override")
+          "${compose[@]}" config --quiet
+          "${compose[@]}" pull backend
+          "${compose[@]}" up -d --no-deps --wait --wait-timeout 120 backend
+          "${compose[@]}" ps backend
           REMOTE
           } | ssh -F "$ssh_dir/config" deployment "bash -se -- '$DEPLOY_COMPOSE_FILE'"

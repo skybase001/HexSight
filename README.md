@@ -168,7 +168,8 @@ docker compose --env-file .env -f deploy/docker-compose.yml --profile storage do
 
 基于 [Cito 官方 LOL 文档](https://citoapi.com/docs/api/league-of-legends/) 实现：
 
-- `GET /lol/live/{gameId}/stats`：核心采集；不调用 `/lol/live` 自动搜索赛事。
+- `GET /api/schedule/live` 从 Cito `GET /lol/live` 获取正在进行的比赛，返回 `{"items": [...]}`。赛程页可见时每 30 秒轮询，后端共享缓存 30 秒，计入请求预算。演示模式返回空列表，上游错误返回 502。
+- `GET /lol/live/{gameId}/stats` 用于用户启动监控后的单局采集。
 - `GET /lol/matches/{matchId}/coverage`：填写 matchId 时，要求 `numeric_live_state` 明确为 true。
 - 实时 scoreboard：顶层 `frameTimestamp`，`data.gameId`、`data.state`、`blueTeam/redTeam` 和 `players`。
 - 总经济/击杀：`totalGold/totalKills`；选手 CS：`creepScore`；角色：`side + role`。

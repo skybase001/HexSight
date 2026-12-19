@@ -253,6 +253,9 @@ class CitoClient:
                      bool(body.get('frameTimestamp')))
         return body
 
+    async def live(self):
+        return await self.get('lol/live', allow_list=True)
+
     async def upcoming(self):
         return await self.get('lol/schedule/upcoming')
 
