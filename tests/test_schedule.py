@@ -31,10 +31,15 @@ async def test_schema_failure_is_not_cached():
 
 async def test_upcoming_request(settings):
     def handler(request):
-        assert request.url.path.endswith('/lol/matches/upcoming')
-        assert request.url.params['hours'] == '336'
-        return httpx.Response(200, json={'data': []})
+        assert request.url.path.endswith('/lol/schedule/upcoming')
+        return httpx.Response(200, json={'data': [{
+            'matchId': 'demo-match',
+            'team1': {'name': 'Blue', 'logoUrl': 'https://example.org/blue.png'},
+            'team2': {'name': 'Red', 'logoUrl': None},
+        }]})
     client = CitoClient(settings, transport=httpx.MockTransport(handler))
-    assert await client.upcoming() == {'data': []}
+    result = await ScheduleService(client).get()
+    assert result['items'][0]['team1']['logoUrl'] == 'https://example.org/blue.png'
+    assert result['items'][0]['team2']['logoUrl'] is None
     assert client.budget.used == 1
     await client.close()

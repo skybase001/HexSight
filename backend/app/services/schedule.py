@@ -52,7 +52,7 @@ class ScheduleService:
                 item = {k: row.get(k) for k in ('matchId', 'gameId', 'startTime', 'leagueName', 'leagueSlug', 'tournamentName', 'blockName', 'strategy')}
                 for key in ('team1', 'team2'):
                     team = row.get(key) or {}
-                    item[key] = {k: team.get(k) for k in ('name', 'code', 'slug')}
+                    item[key] = {k: team.get(k) for k in ('name', 'code', 'slug', 'logoUrl')}
                 items.append(item)
             items.sort(key=lambda item: item.get('startTime') or '9999')
             self.cached = {'items': items, 'fetchedAt': datetime.now(timezone.utc).isoformat(),
