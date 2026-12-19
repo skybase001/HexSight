@@ -45,11 +45,12 @@ export function Schedule() {
   const focus = matches[0]
   async function monitor(m: Pick<Match, 'matchId' | 'gameId'>) {
     if (busy) return
-    const params = new URLSearchParams({ matchId: m.matchId })
+    const params = new URLSearchParams()
+    if (m.matchId) params.set('matchId', m.matchId)
     setBusy(true)
     try {
       if (m.gameId) {
-        await api('/api/monitors', { method: 'POST', body: JSON.stringify({ gameId: m.gameId, matchId: m.matchId }) })
+        await api('/api/monitors', { method: 'POST', body: JSON.stringify({ gameId: m.gameId, matchId: m.matchId || undefined }) })
         params.set('gameId', m.gameId)
       }
       window.location.href = '/dashboard?' + params
